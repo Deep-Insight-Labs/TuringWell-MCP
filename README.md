@@ -114,6 +114,108 @@ Add to your Continue config:
 }
 ```
 
+### Claude Code (CLI)
+
+Use the `claude mcp add` command:
+
+```bash
+claude mcp add turingwell -s user -e TURINGWELL_API_KEY=tw_your_api_key_here -- npx @turingwell/mcp-server
+```
+
+Or add to your `~/.claude.json` manually:
+
+```json
+{
+  "mcpServers": {
+    "turingwell": {
+      "command": "npx",
+      "args": ["@turingwell/mcp-server"],
+      "env": {
+        "TURINGWELL_API_KEY": "tw_your_api_key_here"
+      }
+    }
+  }
+}
+```
+
+### Cline (VS Code Extension)
+
+1. Open Cline in VS Code
+2. Click the MCP icon and select "Configure MCP Servers"
+3. Add to `cline_mcp_settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "turingwell": {
+      "command": "npx",
+      "args": ["@turingwell/mcp-server"],
+      "env": {
+        "TURINGWELL_API_KEY": "tw_your_api_key_here"
+      }
+    }
+  }
+}
+```
+
+### Kilo Code
+
+Add to `.kilocode/mcp.json` in your project root, or edit global settings via Settings → Agent Behaviour → MCP Servers:
+
+```json
+{
+  "mcpServers": {
+    "turingwell": {
+      "command": "npx",
+      "args": ["@turingwell/mcp-server"],
+      "env": {
+        "TURINGWELL_API_KEY": "tw_your_api_key_here"
+      }
+    }
+  }
+}
+```
+
+### Google Antigravity
+
+1. Open the MCP store via the "..." dropdown in the agent panel
+2. Click "Manage MCP Servers" → "View raw config"
+3. Add to `mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "turingwell": {
+      "command": "npx",
+      "args": ["@turingwell/mcp-server"],
+      "env": {
+        "TURINGWELL_API_KEY": "tw_your_api_key_here"
+      }
+    }
+  }
+}
+```
+
+### OpenCode
+
+Add to your OpenCode config file:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "turingwell": {
+      "type": "local",
+      "command": ["npx", "@turingwell/mcp-server"],
+      "enabled": true,
+      "environment": {
+        "TURINGWELL_API_KEY": "tw_your_api_key_here"
+      }
+    }
+  }
+}
+```
+
 ## Available Tools
 
 | Tool | Description | Auth Required |
@@ -316,6 +418,50 @@ pnpm test
 
 # Run in development mode
 pnpm dev
+```
+
+## Local Testing
+
+### Using MCP Inspector (Recommended)
+
+The official MCP debugging tool provides an interactive web UI:
+
+```bash
+npx @modelcontextprotocol/inspector npx @turingwell/mcp-server
+```
+
+### Testing with Local Build
+
+```bash
+# Build the project
+npm run build
+
+# Test with MCP Inspector
+npx @modelcontextprotocol/inspector node dist/index.js
+
+# Or configure in your MCP client pointing to local build
+# Example for Kiro (.kiro/settings/mcp.json):
+{
+  "mcpServers": {
+    "turingwell-local": {
+      "command": "node",
+      "args": ["/path/to/mcp-server/dist/index.js"],
+      "env": {
+        "TURINGWELL_API_URL": "http://localhost:3000"
+      }
+    }
+  }
+}
+```
+
+### Testing via stdio
+
+```bash
+# List available tools
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist/index.js
+
+# List available resources
+echo '{"jsonrpc":"2.0","id":1,"method":"resources/list"}' | node dist/index.js
 ```
 
 ## Contributing
