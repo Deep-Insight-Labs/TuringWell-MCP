@@ -1,0 +1,137 @@
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+  ListResourcesRequestSchema,
+  ReadResourceRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
+import { zodToJsonSchema } from './utils/zod-to-json-schema.js';
+import { tools } from './tools/index.js';
+import { resources } from './resources/index.js';
+
+const DEFAULT_API_URL = 'https://turingwell.net';
+
+export class TuringWellMCPServer {
+  private server: Server;
+  private apiKey: string;
+  private apiUrl: string;
+
+  constructor() {
+    this.apiKey = process.env.TURINGWELL_API_KEY || '';
+    this.apiUrl = process.env.TURINGWELL_API_URL || DEFAULT_API_URL;
+
+    this.server = new Server(
+      {
+        name: 'turingwell-mcp',
+        version: '1.0.0',
+      },
+      {
+        capabilities: {
+          tools: {},
+          resources: {},
+        },
+      }
+    );
+
+    this.setupHandlers();
+    this.setupErrorHandling();
+  }
+
+  private setupHandlers(): void {
+    // List tools
+    this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
+      tools: tools.map((t) => ({
+        name: t.name,
+        description: t.description,
+        inputSchema: zodToJsonSchema(t.inputSchema),
+      })),
+    }));
+
+    // Call tool
+    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+      const { name, arguments: args } = request.params;
+      const tool = tools.find((t) => t.name === name);
+
+      if (!tool) {
+        return {
+          content: [{ type: 'text', text: `Error: Unknown tool: ${name}` }],
+          isError: true,
+        };
+      }
+
+      try {
+        // Validate input
+        const validatedArgs = tool.inputSchema.parse(args);
+        const result = await tool.handler(validatedArgs, this.apiKey, this.apiUrl);
+        return {
+          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return {
+          content: [{ type: 'text', text: `Error: ${message}` }],
+          isError: true,
+        };
+      }
+    });
+
+    // List resources
+    this.server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+      resources: resources.map((r) => ({
+        uri: r.uri,
+        name: r.name,
+        description: r.description,
+        mimeType: r.mimeType,
+      })),
+    }));
+
+    // Read resource
+    this.server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
+      const { uri } = request.params;
+      const resource = resources.find((r) => r.uri === uri);
+
+      if (!resource) {
+        throw new Error(`Unknown resource: ${uri}`);
+      }
+
+      try {
+        const data = await resource.handler(uri, this.apiKey, this.apiUrl);
+        return {
+          contents: [
+            {
+              uri,
+              mimeType: resource.mimeType,
+              text: JSON.stringify(data, null, 2),
+            },
+          ],
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`Failed to read resource ${uri}: ${message}`);
+      }
+    });
+  }
+
+  private setupErrorHandling(): void {
+    this.server.onerror = (error): void => {
+      console.error('[TuringWell MCP Error]', error);
+    };
+
+    process.on('SIGINT', async () => {
+      await this.server.close();
+      process.exit(0);
+    });
+
+    process.on('SIGTERM', async () => {
+      await this.server.close();
+      process.exit(0);
+    });
+  }
+
+  async start(): Promise<void> {
+    const transport = new StdioServerTransport();
+    await this.server.connect(transport);
+    console.error('TuringWell MCP Server running on stdio');
+  }
+}

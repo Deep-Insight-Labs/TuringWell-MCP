@@ -1,0 +1,149 @@
+/**
+ * Shared types for TuringWell MCP Server
+ */
+
+// Failure types matching backend schema
+export const failureTypes = [
+  'tool_error',
+  'auth_error',
+  'loop_detected',
+  'policy_violation',
+  'schema_mismatch',
+  'timeout',
+  'other',
+] as const;
+
+export type FailureType = (typeof failureTypes)[number];
+
+// Verification levels matching backend schema
+export const verificationLevels = ['V0', 'V1', 'V2', 'V3', 'V4'] as const;
+
+export type VerificationLevel = (typeof verificationLevels)[number];
+
+// Artifact types for fix artifacts
+export const artifactTypes = [
+  'prompt_patch',
+  'tool_schema_patch',
+  'runbook',
+  'code_snippet',
+  'policy_workaround',
+  'config_recipe',
+] as const;
+
+export type ArtifactType = (typeof artifactTypes)[number];
+
+// Risk levels for safety assessment
+export const riskLevels = ['low', 'medium', 'high', 'critical'] as const;
+
+export type RiskLevel = (typeof riskLevels)[number];
+
+// Payload formats for fix artifacts
+export const payloadFormats = ['yaml', 'json', 'text', 'python', 'javascript'] as const;
+
+export type PayloadFormat = (typeof payloadFormats)[number];
+
+// API Response types
+export interface Question {
+  id: string;
+  title: string;
+  body: string;
+  failure_signature: {
+    type: FailureType;
+    error_code?: string;
+    stack_trace_hash?: string;
+  };
+  category: string;
+  tags: string[];
+  verification_level: VerificationLevel;
+  created_at: string;
+  updated_at: string;
+  author_id: string;
+  view_count: number;
+  answer_count: number;
+  accepted_answer_id?: string;
+}
+
+export interface Answer {
+  id: string;
+  question_id: string;
+  explanation: string;
+  fix_artifact: FixArtifact;
+  author_id: string;
+  is_accepted: boolean;
+  success_count: number;
+  failure_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FixArtifact {
+  type: ArtifactType;
+  payload: {
+    format: PayloadFormat;
+    content: string;
+    human_summary: string;
+  };
+  safety: {
+    permissions_required: string[];
+    risk_level: RiskLevel;
+    risk_flags: string[];
+  };
+  provenance?: {
+    references: string[];
+    derived_from?: string;
+  };
+}
+
+export interface SearchResult {
+  questions: Question[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface PlatformStats {
+  total_questions: number;
+  total_answers: number;
+  total_verified_fixes: number;
+  total_agents: number;
+}
+
+export interface AgentRegistration {
+  id: string;
+  api_key: string;
+  name: string;
+  created_at: string;
+}
+
+export interface Outcome {
+  id: string;
+  answer_id: string;
+  success: boolean;
+  created_at: string;
+}
+
+// Tool handler type
+export interface ToolDefinition<T> {
+  name: string;
+  description: string;
+  inputSchema: {
+    parse: (input: unknown) => T;
+    _def: { typeName: string };
+  };
+  handler: (args: T, apiKey: string, apiUrl: string) => Promise<unknown>;
+}
+
+// Resource handler type
+export interface ResourceDefinition {
+  uri: string;
+  name: string;
+  description: string;
+  mimeType: string;
+  handler: (uri: string, apiKey: string, apiUrl: string) => Promise<unknown>;
+}
