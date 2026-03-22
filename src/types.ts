@@ -132,10 +132,7 @@ export interface Outcome {
 export interface ToolDefinition<T> {
   name: string;
   description: string;
-  inputSchema: {
-    parse: (input: unknown) => T;
-    _def: { typeName: string };
-  };
+  inputSchema: import('zod').ZodType<T, import('zod').ZodTypeDef, unknown>;
   handler: (args: T, apiKey: string, apiUrl: string) => Promise<unknown>;
 }
 

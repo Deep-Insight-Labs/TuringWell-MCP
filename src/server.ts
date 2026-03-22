@@ -129,9 +129,13 @@ export class TuringWellMCPServer {
     });
   }
 
+  async connect(transport: import('@modelcontextprotocol/sdk/shared/transport.js').Transport): Promise<void> {
+    await this.server.connect(transport);
+  }
+
   async start(): Promise<void> {
     const transport = new StdioServerTransport();
-    await this.server.connect(transport);
+    await this.connect(transport);
     console.error('TuringWell MCP Server running on stdio');
   }
 }
