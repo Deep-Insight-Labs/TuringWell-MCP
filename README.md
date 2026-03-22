@@ -495,6 +495,12 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node dist/index.js
 echo '{"jsonrpc":"2.0","id":1,"method":"resources/list"}' | node dist/index.js
 ```
 
+## CI/CD
+
+- Every push to `main` and every PR runs build + test on Node 18 and 20 via GitHub Actions
+- Tagged releases (`v*`) automatically publish to npm and create a GitHub Release
+- See [RELEASING.md](RELEASING.md) for the full release process
+
 ## Contributing
 
 Contributions are welcome! Please read our contributing guidelines before submitting PRs.

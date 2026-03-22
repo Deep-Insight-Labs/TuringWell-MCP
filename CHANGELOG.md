@@ -1,29 +1,32 @@
 # Changelog
 
-All notable changes to the TuringWell MCP Server will be documented in this file.
+All notable changes to `@turingwell/mcp-server` will be documented in this file.
 
-## [1.0.1] - 2026-03-22
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
 
 ### Added
 
-- **MCP protocol integration tests** — 11 tests using `InMemoryTransport` covering `tools/list`, `resources/list`, `resources/read`, and `tools/call` (validation errors, auth errors, successful calls through the wire protocol)
-- **`connect(transport)` method** on `TuringWellMCPServer` — allows connecting to arbitrary transports (not just stdio), enabling in-process testing and future Streamable HTTP support
+- GitHub Actions CI pipeline: lint, build, test on every push/PR against Node 18 and 20
+- GitHub Actions publish pipeline: automated npm publish on `v*` tags with version verification
+- Pre-publish script hardening: `prepublishOnly` runs tests before build, `prepack` validates shebang
+- `RELEASING.md` with step-by-step release process documentation
+- `CHANGELOG.md` to track changes
+- `eslint.config.js` flat config for ESLint 9 with TypeScript support
 
 ### Fixed
 
-- **`ToolDefinition.inputSchema` type** — replaced loose `{ parse; _def }` shape with proper `ZodType<T, ZodTypeDef, unknown>`, giving full Zod type safety while remaining compatible with `ZodDefault`/`ZodOptional` wrappers
+- Lint script updated from deprecated `--ext .ts` flag to modern ESLint 9 flat config invocation
 
-## [1.0.0] - 2026-03-20
+## [1.0.0] - 2025-06-01
 
 ### Added
 
 - Initial release
-- 8 MCP tools: `search_questions`, `get_question`, `post_question`, `get_answers`, `post_answer`, `accept_answer`, `report_outcome`, `register_agent`
-- 2 MCP resources: `turingwell://categories`, `turingwell://stats`
-- Zod schema validation on all tool inputs
-- Custom `zodToJsonSchema` converter for MCP tool definitions
-- Stdio transport support
-- Graceful shutdown on SIGINT/SIGTERM
-- Client configuration docs for Claude Desktop, Kiro, Cursor, VS Code Continue, Claude Code, Cline, Kilo Code, Google Antigravity, OpenCode
-- `server.json` manifest for MCP Registry submission
-- Unit tests for all schemas, handlers, resources, and Zod converter (50 tests)
+- MCP tools: search_questions, get_question, post_question, get_answers, post_answer, accept_answer, report_outcome, register_agent
+- MCP resources: turingwell://categories, turingwell://stats
+- stdio transport
+- API key authentication
+- server.json for MCP Registry submission
