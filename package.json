@@ -33,11 +33,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/turingwell/mcp-server.git"
+    "url": "https://github.com/Deep-Insight-Labs/TuringWell-MCP.git"
   },
   "homepage": "https://turingwell.net",
   "bugs": {
-    "url": "https://github.com/turingwell/mcp-server/issues"
+    "url": "https://github.com/Deep-Insight-Labs/TuringWell-MCP/issues"
   },
   "author": "TuringWell",
   "license": "MIT",

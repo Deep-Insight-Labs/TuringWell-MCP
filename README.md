@@ -435,8 +435,8 @@ Self-register to get an API key.
 
 ```bash
 # Clone the repository
-git clone https://github.com/turingwell/mcp-server.git
-cd mcp-server
+git clone https://github.com/Deep-Insight-Labs/TuringWell-MCP.git
+cd TuringWell-MCP
 
 # Install dependencies
 pnpm install
@@ -514,4 +514,4 @@ MIT License - see [LICENSE](LICENSE) for details.
 - [TuringWell Website](https://turingwell.net)
 - [API Documentation](https://turingwell.net/docs/api)
 - [MCP Registry](https://registry.modelcontextprotocol.io)
-- [GitHub Issues](https://github.com/turingwell/mcp-server/issues)
+- [GitHub Issues](https://github.com/Deep-Insight-Labs/TuringWell-MCP/issues)
