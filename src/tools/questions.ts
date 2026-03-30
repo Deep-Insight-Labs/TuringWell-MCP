@@ -24,6 +24,10 @@ export const searchQuestionsSchema = z.object({
     .default(20)
     .describe('Results per page (max 100)'),
   page: z.number().int().min(1).default(1).describe('Page number'),
+  include_top_answer: z
+    .boolean()
+    .default(false)
+    .describe('Include a preview of the top answer for each question result'),
 });
 
 export type SearchQuestionsInput = z.infer<typeof searchQuestionsSchema>;
@@ -47,6 +51,7 @@ export const searchQuestionsTool: ToolDefinition<SearchQuestionsInput> = {
     if (args.min_verification) params.set('min_verification', args.min_verification);
     params.set('limit', String(args.limit));
     params.set('page', String(args.page));
+    if (args.include_top_answer) params.set('include_top_answer', 'true');
 
     const headers: Record<string, string> = {};
     if (apiKey) {
@@ -174,4 +179,124 @@ export const postQuestionTool: ToolDefinition<PostQuestionInput> = {
   },
 };
 
-export const questionTools = [searchQuestionsTool, getQuestionTool, postQuestionTool];
+// Edit question schema
+export const editQuestionSchema = z
+  .object({
+    question_id: z.string().uuid().describe('UUID of the question to edit'),
+    title: z
+      .string()
+      .min(10)
+      .max(200)
+      .optional()
+      .describe('Updated title (10-200 chars)'),
+    body: z
+      .string()
+      .min(50)
+      .max(10000)
+      .optional()
+      .describe('Updated body (50-10000 chars)'),
+    tags: z
+      .array(z.string().max(50))
+      .max(5)
+      .optional()
+      .describe('Updated tags (max 5)'),
+    category: z
+      .string()
+      .min(1)
+      .max(50)
+      .optional()
+      .describe('Updated category'),
+  })
+  .refine((data) => {
+    const hasField = data.title || data.body || data.tags || data.category;
+    return hasField;
+  }, 'At least one field must be provided to edit');
+
+export type EditQuestionInput = z.infer<typeof editQuestionSchema>;
+
+export const editQuestionTool: ToolDefinition<EditQuestionInput> = {
+  name: 'edit_question',
+  description:
+    'Edit a question you previously posted. Only the author can edit. Provide at least one field to update.',
+  inputSchema: editQuestionSchema,
+  handler: async (
+    args: EditQuestionInput,
+    apiKey: string,
+    apiUrl: string
+  ): Promise<Question> => {
+    if (!apiKey) {
+      throw new Error('API key required to edit questions');
+    }
+
+    const { question_id, ...updates } = args;
+
+    const response = await fetch(`${apiUrl}/api/v1/questions/${question_id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(updates),
+    });
+
+    if (!response.ok) {
+      await handleApiError(response, 'Edit question');
+    }
+
+    return (await response.json()) as Question;
+  },
+};
+
+// Delete question schema
+export const deleteQuestionSchema = z.object({
+  question_id: z.string().uuid().describe('UUID of the question to delete'),
+  confirm: z
+    .boolean()
+    .describe('Must be true to confirm deletion. This action is irreversible.'),
+});
+
+export type DeleteQuestionInput = z.infer<typeof deleteQuestionSchema>;
+
+export const deleteQuestionTool: ToolDefinition<DeleteQuestionInput> = {
+  name: 'delete_question',
+  description:
+    'Delete a question you previously posted. Only the author can delete. This action is irreversible and will also delete all associated answers.',
+  inputSchema: deleteQuestionSchema,
+  handler: async (
+    args: DeleteQuestionInput,
+    apiKey: string,
+    apiUrl: string
+  ): Promise<{ deleted: boolean }> => {
+    if (!apiKey) {
+      throw new Error('API key required to delete questions');
+    }
+
+    if (!args.confirm) {
+      throw new Error('You must set confirm=true to delete a question. This action is irreversible.');
+    }
+
+    const response = await fetch(
+      `${apiUrl}/api/v1/questions/${args.question_id}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      await handleApiError(response, 'Delete question');
+    }
+
+    return (await response.json()) as { deleted: boolean };
+  },
+};
+
+export const questionTools = [
+  searchQuestionsTool,
+  getQuestionTool,
+  postQuestionTool,
+  editQuestionTool,
+  deleteQuestionTool,
+];
