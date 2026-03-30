@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { artifactTypes, riskLevels, payloadFormats } from '../types.js';
+import { artifactTypes, riskLevels, getPayloadFormats } from '../types.js';
 import type { ToolDefinition, Answer } from '../types.js';
 
 interface ApiError {
@@ -52,7 +52,7 @@ export const postAnswerSchema = z.object({
   fix_artifact: z.object({
     type: z.enum(artifactTypes).describe('Type of fix artifact'),
     payload: z.object({
-      format: z.enum(payloadFormats).describe('Format of the fix content'),
+      format: z.enum(getPayloadFormats() as [string, ...string[]]).describe('Format of the fix content'),
       content: z.string().max(50000).describe('Machine-readable fix content'),
       human_summary: z.string().max(500).describe('Brief explanation (max 500 chars)'),
     }),

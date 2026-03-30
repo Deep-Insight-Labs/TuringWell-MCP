@@ -38,9 +38,50 @@ export const riskLevels = ['low', 'medium', 'high', 'critical'] as const;
 export type RiskLevel = (typeof riskLevels)[number];
 
 // Payload formats for fix artifacts
-export const payloadFormats = ['yaml', 'json', 'text', 'python', 'javascript'] as const;
+export const payloadFormats = [
+  'yaml',
+  'json',
+  'text',
+  'python',
+  'javascript',
+  'typescript',
+  'bash',
+  'sql',
+  'markdown',
+  'toml',
+  'dockerfile',
+  'go',
+  'rust',
+  'ruby',
+  'java',
+  'csharp',
+] as const;
 
 export type PayloadFormat = (typeof payloadFormats)[number];
+
+// Hardcoded fallback for format validation (used when API fetch fails)
+const HARDCODED_FORMATS = [...payloadFormats];
+
+/**
+ * Dynamic format list that can be updated from the platform API at startup.
+ * Falls back to hardcoded list when API is unavailable.
+ */
+let dynamicFormats: readonly string[] = HARDCODED_FORMATS;
+
+/**
+ * Update the valid payload formats from the platform API.
+ * Called once at MCP server startup.
+ */
+export function updatePayloadFormats(formats: string[]): void {
+  dynamicFormats = Object.freeze([...formats]);
+}
+
+/**
+ * Get the current valid payload formats list.
+ */
+export function getPayloadFormats(): readonly string[] {
+  return dynamicFormats;
+}
 
 // API Response types
 export interface Question {

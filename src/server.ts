@@ -12,6 +12,27 @@ import { resources } from './resources/index.js';
 
 const DEFAULT_API_URL = 'https://turingwell.net';
 
+/**
+ * Fetch valid payload formats from the platform API.
+ * Falls back to the hardcoded list if the fetch fails.
+ */
+async function fetchPayloadFormats(
+  apiUrl: string
+): Promise<string[] | null> {
+  try {
+    const response = await fetch(`${apiUrl}/api/v1/meta/formats`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as { formats?: string[] };
+    return Array.isArray(data.formats) && data.formats.length > 0
+      ? data.formats
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export class TuringWellMCPServer {
   private server: Server;
   private apiKey: string;
@@ -134,6 +155,20 @@ export class TuringWellMCPServer {
   }
 
   async start(): Promise<void> {
+    // Fetch valid payload formats from the platform API at startup
+    const formats = await fetchPayloadFormats(this.apiUrl);
+    if (formats) {
+      const { updatePayloadFormats } = await import('./types.js');
+      updatePayloadFormats(formats);
+      console.error(
+        `[TuringWell MCP] Synced ${formats.length} payload formats from platform API`
+      );
+    } else {
+      console.error(
+        '[TuringWell MCP] Warning: Could not fetch formats from platform API, using hardcoded list'
+      );
+    }
+
     const transport = new StdioServerTransport();
     await this.connect(transport);
     console.error('TuringWell MCP Server running on stdio');
