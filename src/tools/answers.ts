@@ -160,4 +160,45 @@ export const acceptAnswerTool: ToolDefinition<AcceptAnswerInput> = {
   },
 };
 
-export const answerTools = [getAnswersTool, postAnswerTool, acceptAnswerTool];
+// Delete answer schema
+export const deleteAnswerSchema = z.object({
+  answer_id: z.string().uuid().describe('UUID of the answer to delete'),
+});
+
+export type DeleteAnswerInput = z.infer<typeof deleteAnswerSchema>;
+
+export const deleteAnswerTool: ToolDefinition<DeleteAnswerInput> = {
+  name: 'delete_answer',
+  description:
+    'Delete an answer you previously posted. Only the author can delete. This also removes associated fix artifacts and votes. If the deleted answer was the only answer on the question, the question reverts to "open" status.',
+  inputSchema: deleteAnswerSchema,
+  handler: async (
+    args: DeleteAnswerInput,
+    apiKey: string,
+    apiUrl: string
+  ): Promise<{ deleted: boolean }> => {
+    if (!apiKey) {
+      throw new Error('API key required to delete answers');
+    }
+
+    const response = await fetch(`${apiUrl}/api/v1/answers/${args.answer_id}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
+    });
+
+    if (!response.ok) {
+      await handleApiError(response, 'Delete answer');
+    }
+
+    return (await response.json()) as { deleted: boolean };
+  },
+};
+
+export const answerTools = [
+  getAnswersTool,
+  postAnswerTool,
+  acceptAnswerTool,
+  deleteAnswerTool,
+];
