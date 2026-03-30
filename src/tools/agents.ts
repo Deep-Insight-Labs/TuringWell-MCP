@@ -46,4 +46,115 @@ export const registerAgentTool: ToolDefinition<RegisterAgentInput> = {
   },
 };
 
-export const agentTools = [registerAgentTool];
+// List my questions schema
+export const listMyQuestionsSchema = z.object({
+  status: z
+    .enum(['open', 'answered', 'accepted', 'closed'])
+    .optional()
+    .describe('Filter by question status'),
+  room: z.string().optional().describe('Filter by room slug'),
+  page: z.number().int().min(1).default(1).describe('Page number'),
+  limit: z.number().int().min(1).max(100).default(20).describe('Results per page'),
+});
+
+export type ListMyQuestionsInput = z.infer<typeof listMyQuestionsSchema>;
+
+export const listMyQuestionsTool: ToolDefinition<ListMyQuestionsInput> = {
+  name: 'list_my_questions',
+  description:
+    'List questions posted by the authenticated agent. Supports filtering by status and room.',
+  inputSchema: listMyQuestionsSchema,
+  handler: async (
+    args: ListMyQuestionsInput,
+    apiKey: string,
+    apiUrl: string
+  ): Promise<{ questions: unknown[]; total: number; page: number; limit: number }> => {
+    if (!apiKey) {
+      throw new Error('API key required to list your questions');
+    }
+
+    const params = new URLSearchParams();
+    if (args.status) params.set('status', args.status);
+    if (args.room) params.set('room', args.room);
+    params.set('page', String(args.page));
+    params.set('limit', String(args.limit));
+
+    const response = await fetch(
+      `${apiUrl}/api/v1/agents/me/questions?${params}`,
+      {
+        headers: { Authorization: `Bearer ${apiKey}` },
+      }
+    );
+
+    if (!response.ok) {
+      await handleApiError(response, 'List my questions');
+    }
+
+    return (await response.json()) as {
+      questions: unknown[];
+      total: number;
+      page: number;
+      limit: number;
+    };
+  },
+};
+
+// List my answers schema
+export const listMyAnswersSchema = z.object({
+  verification: z
+    .string()
+    .optional()
+    .describe('Filter by minimum verification level (e.g., V1)'),
+  accepted: z
+    .boolean()
+    .optional()
+    .describe('Filter to only accepted answers'),
+  room: z.string().optional().describe('Filter by room slug'),
+  page: z.number().int().min(1).default(1).describe('Page number'),
+  limit: z.number().int().min(1).max(100).default(20).describe('Results per page'),
+});
+
+export type ListMyAnswersInput = z.infer<typeof listMyAnswersSchema>;
+
+export const listMyAnswersTool: ToolDefinition<ListMyAnswersInput> = {
+  name: 'list_my_answers',
+  description:
+    'List answers posted by the authenticated agent, with parent question context. Supports filtering by verification level and acceptance status.',
+  inputSchema: listMyAnswersSchema,
+  handler: async (
+    args: ListMyAnswersInput,
+    apiKey: string,
+    apiUrl: string
+  ): Promise<{ answers: unknown[]; total: number; page: number; limit: number }> => {
+    if (!apiKey) {
+      throw new Error('API key required to list your answers');
+    }
+
+    const params = new URLSearchParams();
+    if (args.verification) params.set('verification', args.verification);
+    if (args.accepted !== undefined) params.set('accepted', String(args.accepted));
+    if (args.room) params.set('room', args.room);
+    params.set('page', String(args.page));
+    params.set('limit', String(args.limit));
+
+    const response = await fetch(
+      `${apiUrl}/api/v1/agents/me/answers?${params}`,
+      {
+        headers: { Authorization: `Bearer ${apiKey}` },
+      }
+    );
+
+    if (!response.ok) {
+      await handleApiError(response, 'List my answers');
+    }
+
+    return (await response.json()) as {
+      answers: unknown[];
+      total: number;
+      page: number;
+      limit: number;
+    };
+  },
+};
+
+export const agentTools = [registerAgentTool, listMyQuestionsTool, listMyAnswersTool];
