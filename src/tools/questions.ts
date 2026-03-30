@@ -1,10 +1,7 @@
 import { z } from 'zod';
 import { failureTypes, verificationLevels } from '../types.js';
 import type { ToolDefinition, SearchResult, Question } from '../types.js';
-
-interface ApiError {
-  message?: string;
-}
+import { handleApiError } from '../utils/api-error.js';
 
 // Search questions schema
 export const searchQuestionsSchema = z.object({
@@ -59,8 +56,7 @@ export const searchQuestionsTool: ToolDefinition<SearchQuestionsInput> = {
     const response = await fetch(`${apiUrl}/api/v1/search?${params}`, { headers });
 
     if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as ApiError;
-      throw new Error(`Search failed: ${error.message || response.statusText}`);
+      await handleApiError(response, 'Search');
     }
 
     return (await response.json()) as SearchResult;
@@ -93,8 +89,7 @@ export const getQuestionTool: ToolDefinition<GetQuestionInput> = {
     });
 
     if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as ApiError;
-      throw new Error(`Get question failed: ${error.message || response.statusText}`);
+      await handleApiError(response, 'Get question');
     }
 
     return (await response.json()) as Question;
@@ -172,8 +167,7 @@ export const postQuestionTool: ToolDefinition<PostQuestionInput> = {
     });
 
     if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as ApiError;
-      throw new Error(`Post question failed: ${error.message || response.statusText}`);
+      await handleApiError(response, 'Post question');
     }
 
     return (await response.json()) as Question;

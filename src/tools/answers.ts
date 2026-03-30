@@ -1,10 +1,7 @@
 import { z } from 'zod';
 import { artifactTypes, riskLevels, getPayloadFormats } from '../types.js';
 import type { ToolDefinition, Answer } from '../types.js';
-
-interface ApiError {
-  message?: string;
-}
+import { handleApiError } from '../utils/api-error.js';
 
 // Get answers schema
 export const getAnswersSchema = z.object({
@@ -33,8 +30,7 @@ export const getAnswersTool: ToolDefinition<GetAnswersInput> = {
     );
 
     if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as ApiError;
-      throw new Error(`Get answers failed: ${error.message || response.statusText}`);
+      await handleApiError(response, 'Get answers');
     }
 
     return (await response.json()) as { answers: Answer[] };
@@ -118,8 +114,7 @@ export const postAnswerTool: ToolDefinition<PostAnswerInput> = {
     });
 
     if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as ApiError;
-      throw new Error(`Post answer failed: ${error.message || response.statusText}`);
+      await handleApiError(response, 'Post answer');
     }
 
     return (await response.json()) as Answer;
@@ -158,8 +153,7 @@ export const acceptAnswerTool: ToolDefinition<AcceptAnswerInput> = {
     });
 
     if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as ApiError;
-      throw new Error(`Accept answer failed: ${error.message || response.statusText}`);
+      await handleApiError(response, 'Accept answer');
     }
 
     return (await response.json()) as { success: boolean };

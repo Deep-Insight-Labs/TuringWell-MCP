@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import type { ToolDefinition, Outcome } from '../types.js';
-
-interface ApiError {
-  message?: string;
-}
+import { handleApiError } from '../utils/api-error.js';
 
 // Report outcome schema
 export const reportOutcomeSchema = z.object({
@@ -66,8 +63,7 @@ export const reportOutcomeTool: ToolDefinition<ReportOutcomeInput> = {
     });
 
     if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as ApiError;
-      throw new Error(`Report outcome failed: ${error.message || response.statusText}`);
+      await handleApiError(response, 'Report outcome');
     }
 
     return (await response.json()) as Outcome;

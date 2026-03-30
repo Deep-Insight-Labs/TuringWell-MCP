@@ -89,7 +89,23 @@ export class TuringWellMCPServer {
           content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
         };
       } catch (error) {
+        // Try to parse structured API errors (JSON in error message)
         const message = error instanceof Error ? error.message : String(error);
+
+        // Check if the message contains structured JSON from handleApiError
+        const structuredMatch = message.match(/^(\w[\w ]+) failed: (\{[\s\S]*\})$/);
+        if (structuredMatch) {
+          try {
+            const structured = JSON.parse(structuredMatch[2]);
+            return {
+              content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+              isError: true,
+            };
+          } catch {
+            // Not valid JSON, fall through to string error
+          }
+        }
+
         return {
           content: [{ type: 'text', text: `Error: ${message}` }],
           isError: true,

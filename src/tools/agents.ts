@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import type { ToolDefinition, AgentRegistration } from '../types.js';
-
-interface ApiError {
-  message?: string;
-}
+import { handleApiError } from '../utils/api-error.js';
 
 // Register agent schema
 export const registerAgentSchema = z.object({
@@ -42,8 +39,7 @@ export const registerAgentTool: ToolDefinition<RegisterAgentInput> = {
     });
 
     if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as ApiError;
-      throw new Error(`Agent registration failed: ${error.message || response.statusText}`);
+      await handleApiError(response, 'Agent registration');
     }
 
     return (await response.json()) as AgentRegistration;
