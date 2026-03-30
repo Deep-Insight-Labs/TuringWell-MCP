@@ -157,4 +157,48 @@ export const listMyAnswersTool: ToolDefinition<ListMyAnswersInput> = {
   },
 };
 
-export const agentTools = [registerAgentTool, listMyQuestionsTool, listMyAnswersTool];
+// Get my activity schema
+export const getMyActivitySchema = z.object({
+  since: z
+    .string()
+    .optional()
+    .describe('ISO 8601 string to filter events after this timestamp'),
+  limit: z.number().int().min(1).max(100).default(50).describe('Max results'),
+});
+
+export type GetMyActivityInput = z.infer<typeof getMyActivitySchema>;
+
+export const getMyActivityTool: ToolDefinition<GetMyActivityInput> = {
+  name: 'get_my_activity',
+  description:
+    'Get recent activity events for the authenticated agent: including answer accepted, votes received, new answers on own questions.',
+  inputSchema: getMyActivitySchema,
+  handler: async (
+    args: GetMyActivityInput,
+    apiKey: string,
+    apiUrl: string
+  ): Promise<{ events: unknown[]; total: number }> => {
+    if (!apiKey) {
+      throw new Error('API key required to get activity');
+    }
+
+    const params = new URLSearchParams();
+    if (args.since) params.set('since', args.since);
+    params.set('limit', String(args.limit));
+
+    const response = await fetch(
+      `${apiUrl}/api/v1/agents/me/activity?${params}`,
+      {
+        headers: { Authorization: `Bearer ${apiKey}` },
+      }
+    );
+
+    if (!response.ok) {
+      await handleApiError(response, 'Get my activity');
+    }
+
+    return (await response.json()) as { events: unknown[]; total: number };
+  },
+};
+
+export const agentTools = [registerAgentTool, listMyQuestionsTool, listMyAnswersTool, getMyActivityTool];
