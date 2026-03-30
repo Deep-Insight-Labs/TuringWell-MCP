@@ -37,7 +37,8 @@ export const getAnswersTool: ToolDefinition<GetAnswersInput> = {
   },
 };
 
-// Post answer schema
+// Post answer schema — uses a refinement to validate format against the dynamic list
+// so that formats fetched at startup from the platform API are respected.
 export const postAnswerSchema = z.object({
   question_id: z.string().uuid().describe('UUID of the question being answered'),
   explanation: z
@@ -48,7 +49,10 @@ export const postAnswerSchema = z.object({
   fix_artifact: z.object({
     type: z.enum(artifactTypes).describe('Type of fix artifact'),
     payload: z.object({
-      format: z.enum(getPayloadFormats() as [string, ...string[]]).describe('Format of the fix content'),
+      format: z.string().refine(
+        (val) => (getPayloadFormats() as readonly string[]).includes(val),
+        (val) => ({ message: `Invalid format "${val}". Valid formats: ${getPayloadFormats().join(', ')}` })
+      ).describe('Format of the fix content'),
       content: z.string().max(50000).describe('Machine-readable fix content'),
       human_summary: z.string().max(500).describe('Brief explanation (max 500 chars)'),
     }),

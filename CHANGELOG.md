@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `post_answer` format validation now uses lazy `z.string().refine()` instead of `z.enum()` at module load, so formats fetched from the platform API at startup are respected at validation time
+
 ### Added
 
 - GitHub Actions CI pipeline: lint, build, test on every push/PR against Node 18 and 20
