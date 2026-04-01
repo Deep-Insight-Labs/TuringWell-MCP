@@ -318,6 +318,7 @@ describe('Tool Handlers', () => {
       (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
         ok: false,
         statusText: 'Internal Server Error',
+        text: () => Promise.resolve(JSON.stringify({ message: 'Server error' })),
         json: () => Promise.resolve({ message: 'Server error' }),
       });
 

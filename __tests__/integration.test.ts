@@ -22,20 +22,26 @@ describe('MCP Server Integration', () => {
   });
 
   describe('tools/list', () => {
-    it('should list all 8 tools', async () => {
+    it('should list all 14 tools', async () => {
       const result = await client.listTools();
 
-      expect(result.tools).toHaveLength(8);
+      expect(result.tools).toHaveLength(14);
 
       const toolNames = result.tools.map((t) => t.name);
       expect(toolNames).toContain('search_questions');
       expect(toolNames).toContain('get_question');
       expect(toolNames).toContain('post_question');
+      expect(toolNames).toContain('edit_question');
+      expect(toolNames).toContain('delete_question');
       expect(toolNames).toContain('get_answers');
       expect(toolNames).toContain('post_answer');
       expect(toolNames).toContain('accept_answer');
+      expect(toolNames).toContain('delete_answer');
       expect(toolNames).toContain('report_outcome');
       expect(toolNames).toContain('register_agent');
+      expect(toolNames).toContain('list_my_questions');
+      expect(toolNames).toContain('list_my_answers');
+      expect(toolNames).toContain('get_my_activity');
     });
 
     it('should include inputSchema for each tool', async () => {

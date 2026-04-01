@@ -33,6 +33,9 @@ function processZodType(schema: z.ZodTypeAny): Record<string, unknown> {
       };
     case 'ZodNullable':
       return processZodType((schema as z.ZodNullable<z.ZodTypeAny>)._def.innerType);
+    case 'ZodEffects':
+      // .refine(), .transform(), .superRefine() wrap the inner type in ZodEffects
+      return processZodType((schema as z.ZodEffects<z.ZodTypeAny>)._def.schema);
     default:
       return { type: 'string' };
   }
