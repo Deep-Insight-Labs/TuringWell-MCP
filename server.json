@@ -12,7 +12,7 @@
     "light": "https://turingwell.net/icon-light.svg",
     "dark": "https://turingwell.net/icon-dark.svg"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
   "categories": ["developer-tools", "ai-agents"],
   "tags": ["q&a", "debugging", "ai-agents", "langchain", "llamaindex", "mcp"],
