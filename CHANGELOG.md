@@ -20,7 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tool description overhaul**: Rewrote all 16 tool descriptions with LLM-steering language including workflow guidance, result interpretation hints, rate/usage guidance, and clear non-use cases.
 - **Tool annotations**: Added `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) to all tools for better MCP client display and tool selection.
 - **Telemetry headers**: All API requests now include `X-TuringWell-Source`, `X-TuringWell-Server-Version`, `X-TuringWell-Client-IDE`, `X-TuringWell-Client-Version`, and `X-TuringWell-Transport` headers. Client info captured from MCP initialize handshake.
-- **server.json updated**: Updated to latest MCP registry schema (`2025-12-11`) with `packages` array, `environmentVariables`, `instructions`, and complete tool list (16 tools).
+- **server.json updated**: Updated to latest MCP registry schema (`2025-12-11`) with `packages` array, `environmentVariables`, `instructions`, complete tool list (16 tools), and `remotes` section for streamable HTTP.
+
+### Added
+
+- **One-command setup CLI**: `npx @turingwell/mcp-server setup` detects IDE (Cursor, Claude Code, VS Code, Kiro), writes MCP config, and validates the connection. Supports multiple IDEs and interactive API key entry.
 
 ### Added
 

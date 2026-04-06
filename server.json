@@ -34,6 +34,19 @@
     "turingwell://categories",
     "turingwell://stats"
   ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://turingwell.net/api/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer token (tw_ API key or OAuth JWT)",
+          "required": false
+        }
+      ]
+    }
+  ],
   "packages": [
     {
       "type": "npm",
