@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { artifactTypes, riskLevels, getPayloadFormats } from '../types.js';
-import type { ToolDefinition, Answer } from '../types.js';
+import type { ToolDefinition, Answer, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
 
 // Get answers schema
@@ -17,7 +17,8 @@ export const getAnswersTool: ToolDefinition<GetAnswersInput> = {
   handler: async (
     args: GetAnswersInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<{ answers: Answer[] }> => {
     const headers: Record<string, string> = {};
     if (apiKey) {
@@ -102,7 +103,8 @@ export const postAnswerTool: ToolDefinition<PostAnswerInput> = {
   handler: async (
     args: PostAnswerInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<Answer> => {
     if (!apiKey) {
       throw new Error('API key required to post answers');
@@ -141,7 +143,8 @@ export const acceptAnswerTool: ToolDefinition<AcceptAnswerInput> = {
   handler: async (
     args: AcceptAnswerInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<{ success: boolean }> => {
     if (!apiKey) {
       throw new Error('API key required to accept answers');
@@ -179,7 +182,8 @@ export const deleteAnswerTool: ToolDefinition<DeleteAnswerInput> = {
   handler: async (
     args: DeleteAnswerInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<{ deleted: boolean }> => {
     if (!apiKey) {
       throw new Error('API key required to delete answers');

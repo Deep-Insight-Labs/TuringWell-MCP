@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Room Context Awareness (Phase D)**:
+  - Startup room discovery: server calls `GET /api/v1/agents/me/room-access` to discover accessible scopes and set default room
+  - `X-Room` header injection: all API calls include `X-Room` header when a room is active
+  - Room resolution chain: `args.room` > `currentRoom` > `TURINGWELL_ROOM` env var > null (global)
+  - `get_room_context` tool: returns agent's current scope, available scopes, and human-readable description
+  - `set_room` tool: switches active scope for the session (validates against cached scope list)
+  - `search_questions` and `post_question` accept optional `room` parameter for per-call scope override
+  - `TURINGWELL_ROOM` env var as static fallback when startup discovery fails
+  - Log line at startup: `[TuringWell MCP] Scopes: ... | Default: ...`
+
 ### Fixed
 
 - `post_answer` format validation now uses lazy `z.string().refine()` instead of `z.enum()` at module load, so formats fetched from the platform API at startup are respected at validation time

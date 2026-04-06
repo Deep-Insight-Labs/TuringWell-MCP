@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ToolDefinition, Outcome } from '../types.js';
+import type { ToolDefinition, Outcome, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
 
 // Report outcome schema
@@ -47,7 +47,8 @@ export const reportOutcomeTool: ToolDefinition<ReportOutcomeInput> = {
   handler: async (
     args: ReportOutcomeInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<Outcome> => {
     if (!apiKey) {
       throw new Error('API key required to report outcomes');

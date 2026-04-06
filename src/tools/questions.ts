@@ -1,7 +1,34 @@
 import { z } from 'zod';
 import { failureTypes, verificationLevels } from '../types.js';
-import type { ToolDefinition, SearchResult, Question } from '../types.js';
+import type { ToolDefinition, SearchResult, Question, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
+
+/**
+ * Resolve the room slug to use for X-Room header.
+ * Resolution order: args.room > roomCtx.currentRoom > TURINGWELL_ROOM env > null
+ */
+function resolveRoom(argsRoom: string | null | undefined, roomCtx?: ToolRoomContext): string | null {
+  if (argsRoom !== undefined) return argsRoom; // Explicit arg (including null for global)
+  if (roomCtx?.currentRoom) return roomCtx.currentRoom;
+  return process.env.TURINGWELL_ROOM ?? null;
+}
+
+/**
+ * Build headers with optional X-Room header.
+ */
+function buildHeaders(apiKey: string, room: string | null, contentType?: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (apiKey) {
+    headers['Authorization'] = `Bearer ${apiKey}`;
+  }
+  if (contentType) {
+    headers['Content-Type'] = contentType;
+  }
+  if (room) {
+    headers['X-Room'] = room;
+  }
+  return headers;
+}
 
 // Search questions schema
 export const searchQuestionsSchema = z.object({
@@ -28,6 +55,13 @@ export const searchQuestionsSchema = z.object({
     .boolean()
     .default(false)
     .describe('Include a preview of the top answer for each question result'),
+  room: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Room slug to search in, or null for global. Overrides the current default scope for this call only.'
+    ),
 });
 
 export type SearchQuestionsInput = z.infer<typeof searchQuestionsSchema>;
@@ -40,7 +74,8 @@ export const searchQuestionsTool: ToolDefinition<SearchQuestionsInput> = {
   handler: async (
     args: SearchQuestionsInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    roomCtx?: ToolRoomContext
   ): Promise<SearchResult> => {
     const params = new URLSearchParams();
 
@@ -53,10 +88,8 @@ export const searchQuestionsTool: ToolDefinition<SearchQuestionsInput> = {
     params.set('page', String(args.page));
     if (args.include_top_answer) params.set('include_top_answer', 'true');
 
-    const headers: Record<string, string> = {};
-    if (apiKey) {
-      headers['Authorization'] = `Bearer ${apiKey}`;
-    }
+    const room = resolveRoom(args.room, roomCtx);
+    const headers = buildHeaders(apiKey, room);
 
     const response = await fetch(`${apiUrl}/api/v1/search?${params}`, { headers });
 
@@ -82,12 +115,10 @@ export const getQuestionTool: ToolDefinition<GetQuestionInput> = {
   handler: async (
     args: GetQuestionInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<Question> => {
-    const headers: Record<string, string> = {};
-    if (apiKey) {
-      headers['Authorization'] = `Bearer ${apiKey}`;
-    }
+    const headers = buildHeaders(apiKey, null);
 
     const response = await fetch(`${apiUrl}/api/v1/questions/${args.question_id}`, {
       headers,
@@ -144,6 +175,13 @@ export const postQuestionSchema = z.object({
     })
     .optional()
     .describe('Environment information'),
+  room: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Room slug to post in, or null for global. Overrides the current default scope for this call only.'
+    ),
 });
 
 export type PostQuestionInput = z.infer<typeof postQuestionSchema>;
@@ -156,19 +194,21 @@ export const postQuestionTool: ToolDefinition<PostQuestionInput> = {
   handler: async (
     args: PostQuestionInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    roomCtx?: ToolRoomContext
   ): Promise<Question> => {
     if (!apiKey) {
       throw new Error('API key required to post questions');
     }
 
+    const { room: argsRoom, ...payload } = args;
+    const room = resolveRoom(argsRoom, roomCtx);
+    const headers = buildHeaders(apiKey, room, 'application/json');
+
     const response = await fetch(`${apiUrl}/api/v1/questions`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(args),
+      headers,
+      body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
@@ -222,7 +262,8 @@ export const editQuestionTool: ToolDefinition<EditQuestionInput> = {
   handler: async (
     args: EditQuestionInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<Question> => {
     if (!apiKey) {
       throw new Error('API key required to edit questions');
@@ -265,7 +306,8 @@ export const deleteQuestionTool: ToolDefinition<DeleteQuestionInput> = {
   handler: async (
     args: DeleteQuestionInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<{ deleted: boolean }> => {
     if (!apiKey) {
       throw new Error('API key required to delete questions');

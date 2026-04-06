@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ToolDefinition, AgentRegistration } from '../types.js';
+import type { ToolDefinition, AgentRegistration, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
 
 // Register agent schema
@@ -67,7 +67,8 @@ export const listMyQuestionsTool: ToolDefinition<ListMyQuestionsInput> = {
   handler: async (
     args: ListMyQuestionsInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<{ questions: unknown[]; total: number; page: number; limit: number }> => {
     if (!apiKey) {
       throw new Error('API key required to list your questions');
@@ -124,7 +125,8 @@ export const listMyAnswersTool: ToolDefinition<ListMyAnswersInput> = {
   handler: async (
     args: ListMyAnswersInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<{ answers: unknown[]; total: number; page: number; limit: number }> => {
     if (!apiKey) {
       throw new Error('API key required to list your answers');
@@ -176,7 +178,8 @@ export const getMyActivityTool: ToolDefinition<GetMyActivityInput> = {
   handler: async (
     args: GetMyActivityInput,
     apiKey: string,
-    apiUrl: string
+    apiUrl: string,
+    _roomCtx?: ToolRoomContext
   ): Promise<{ events: unknown[]; total: number }> => {
     if (!apiKey) {
       throw new Error('API key required to get activity');

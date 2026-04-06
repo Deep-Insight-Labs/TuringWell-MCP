@@ -169,12 +169,35 @@ export interface Outcome {
   created_at: string;
 }
 
+// Room scope type for MCP server room context
+export interface RoomScope {
+  slug: string | null;
+  name: string;
+  isDefault: boolean;
+  priority: number;
+}
+
+export interface RoomContextResult {
+  currentScope: string | null;
+  globalAccess: boolean;
+  scopes: RoomScope[];
+  description: string;
+}
+
+// Tool room context — passed to handlers for X-Room header injection
+export interface ToolRoomContext {
+  currentRoom: string | null;
+  globalAccess: boolean;
+  scopes: RoomScope[];
+  setRoom: (room: string | null) => void;
+}
+
 // Tool handler type
 export interface ToolDefinition<T> {
   name: string;
   description: string;
   inputSchema: import('zod').ZodType<T, import('zod').ZodTypeDef, unknown>;
-  handler: (args: T, apiKey: string, apiUrl: string) => Promise<unknown>;
+  handler: (args: T, apiKey: string, apiUrl: string, roomCtx?: ToolRoomContext) => Promise<unknown>;
 }
 
 // Resource handler type
