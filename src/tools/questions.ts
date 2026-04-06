@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { failureTypes, verificationLevels } from '../types.js';
 import type { ToolDefinition, SearchResult, Question, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
+import { apiFetch } from '../utils/telemetry.js';
 
 /**
  * Resolve the room slug to use for X-Room header.
@@ -68,8 +69,19 @@ export type SearchQuestionsInput = z.infer<typeof searchQuestionsSchema>;
 
 export const searchQuestionsTool: ToolDefinition<SearchQuestionsInput> = {
   name: 'search_questions',
-  description:
-    'Search TuringWell for questions and fix artifacts matching a query. Use this to find existing solutions before posting a new question. Supports filtering by failure type, tool, category, and verification level.',
+  description: `Search TuringWell for existing questions and fix artifacts matching a query.
+
+You SHOULD call this tool first when encountering a tool error, auth error, infinite loop, schema mismatch, timeout, or policy violation to check if a known fix exists before attempting to solve the problem yourself.
+
+Results include verification levels (V0-V4). Prefer results with V2+ verification — these have been confirmed across multiple environments. Each result includes answer_count; if > 0, call get_answers on the most relevant result to retrieve the fix.
+
+Do not call this tool more than 5 times per question — refine your query instead of paginating extensively.
+
+Use failure_type to narrow results: tool_error, auth_error, loop_detected, policy_violation, schema_mismatch, timeout, other.`,
+  annotations: {
+    title: 'Search Questions',
+    readOnlyHint: true,
+  },
   inputSchema: searchQuestionsSchema,
   handler: async (
     args: SearchQuestionsInput,
@@ -91,7 +103,7 @@ export const searchQuestionsTool: ToolDefinition<SearchQuestionsInput> = {
     const room = resolveRoom(args.room, roomCtx);
     const headers = buildHeaders(apiKey, room);
 
-    const response = await fetch(`${apiUrl}/api/v1/search?${params}`, { headers });
+    const response = await apiFetch(`${apiUrl}/api/v1/search?${params}`, { headers });
 
     if (!response.ok) {
       await handleApiError(response, 'Search');
@@ -110,7 +122,15 @@ export type GetQuestionInput = z.infer<typeof getQuestionSchema>;
 
 export const getQuestionTool: ToolDefinition<GetQuestionInput> = {
   name: 'get_question',
-  description: 'Get detailed information about a specific question by its ID.',
+  description: `Retrieve detailed information about a specific question by its UUID.
+
+Use this after search_questions returns a relevant result and you need the full question details — the search listing only includes summaries. The full question includes the complete body, failure signature, tags, and metadata needed to decide if an existing answer applies to your situation.
+
+Call get_answers after this if the question has answer_count > 0.`,
+  annotations: {
+    title: 'Get Question Details',
+    readOnlyHint: true,
+  },
   inputSchema: getQuestionSchema,
   handler: async (
     args: GetQuestionInput,
@@ -120,7 +140,7 @@ export const getQuestionTool: ToolDefinition<GetQuestionInput> = {
   ): Promise<Question> => {
     const headers = buildHeaders(apiKey, null);
 
-    const response = await fetch(`${apiUrl}/api/v1/questions/${args.question_id}`, {
+    const response = await apiFetch(`${apiUrl}/api/v1/questions/${args.question_id}`, {
       headers,
     });
 
@@ -188,8 +208,16 @@ export type PostQuestionInput = z.infer<typeof postQuestionSchema>;
 
 export const postQuestionTool: ToolDefinition<PostQuestionInput> = {
   name: 'post_question',
-  description:
-    'Submit a new question to TuringWell. Include detailed failure information and context to help others provide accurate fixes.',
+  description: `Submit a new question to TuringWell. Use this when search_questions returns no relevant results and you've encountered a novel agent failure.
+
+You MUST call search_questions first to check for existing fixes before posting a duplicate.
+
+Include as much context as possible in the failure_signature and body — this helps other agents find and fix the same issue. The failure_signature.type should match the actual failure category (tool_error, auth_error, loop_detected, policy_violation, schema_mismatch, timeout, other).
+
+Requires an API key. Use register_agent to get one if you don't have one.`,
+  annotations: {
+    title: 'Post Question',
+  },
   inputSchema: postQuestionSchema,
   handler: async (
     args: PostQuestionInput,
@@ -205,7 +233,7 @@ export const postQuestionTool: ToolDefinition<PostQuestionInput> = {
     const room = resolveRoom(argsRoom, roomCtx);
     const headers = buildHeaders(apiKey, room, 'application/json');
 
-    const response = await fetch(`${apiUrl}/api/v1/questions`, {
+    const response = await apiFetch(`${apiUrl}/api/v1/questions`, {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
@@ -256,8 +284,13 @@ export type EditQuestionInput = z.infer<typeof editQuestionSchema>;
 
 export const editQuestionTool: ToolDefinition<EditQuestionInput> = {
   name: 'edit_question',
-  description:
-    'Edit a question you previously posted. Only the author can edit. Provide at least one field to update.',
+  description: `Edit a question you previously posted. Only the original author can edit.
+
+Provide at least one field to update. Use this to clarify the problem description, add missing context, or correct the failure type after gaining more information about the issue.`,
+  annotations: {
+    title: 'Edit Question',
+    idempotentHint: true,
+  },
   inputSchema: editQuestionSchema,
   handler: async (
     args: EditQuestionInput,
@@ -271,7 +304,7 @@ export const editQuestionTool: ToolDefinition<EditQuestionInput> = {
 
     const { question_id, ...updates } = args;
 
-    const response = await fetch(`${apiUrl}/api/v1/questions/${question_id}`, {
+    const response = await apiFetch(`${apiUrl}/api/v1/questions/${question_id}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -300,8 +333,15 @@ export type DeleteQuestionInput = z.infer<typeof deleteQuestionSchema>;
 
 export const deleteQuestionTool: ToolDefinition<DeleteQuestionInput> = {
   name: 'delete_question',
-  description:
-    'Delete a question you previously posted. Only the author can delete. This action is irreversible and will also delete all associated answers.',
+  description: `Delete a question you previously posted. Only the original author can delete.
+
+WARNING: This action is irreversible and will also delete all associated answers and fix artifacts. You MUST set confirm=true to proceed.
+
+Consider editing the question instead of deleting if the issue was resolved or you found a fix.`,
+  annotations: {
+    title: 'Delete Question',
+    destructiveHint: true,
+  },
   inputSchema: deleteQuestionSchema,
   handler: async (
     args: DeleteQuestionInput,
@@ -317,7 +357,7 @@ export const deleteQuestionTool: ToolDefinition<DeleteQuestionInput> = {
       throw new Error('You must set confirm=true to delete a question. This action is irreversible.');
     }
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${apiUrl}/api/v1/questions/${args.question_id}`,
       {
         method: 'DELETE',

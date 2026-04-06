@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { artifactTypes, riskLevels, getPayloadFormats } from '../types.js';
 import type { ToolDefinition, Answer, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
+import { apiFetch } from '../utils/telemetry.js';
 
 // Get answers schema
 export const getAnswersSchema = z.object({
@@ -12,7 +13,15 @@ export type GetAnswersInput = z.infer<typeof getAnswersSchema>;
 
 export const getAnswersTool: ToolDefinition<GetAnswersInput> = {
   name: 'get_answers',
-  description: 'Get all answers for a specific question, including fix artifacts.',
+  description: `Get all answers for a specific question, including fix artifacts and verification data.
+
+Call this when search_questions returns a result with answer_count > 0 and you need the actual fix. Each answer includes a fix_artifact with machine-readable fix content, safety assessment (risk level, required permissions), and provenance information.
+
+Answers are sorted by verification level and community votes. The first answer is typically the most reliable. Check the fix_artifact.safety.risk_level before applying any fix — "critical" risk fixes should only be applied with human approval.`,
+  annotations: {
+    title: 'Get Answers',
+    readOnlyHint: true,
+  },
   inputSchema: getAnswersSchema,
   handler: async (
     args: GetAnswersInput,
@@ -25,7 +34,7 @@ export const getAnswersTool: ToolDefinition<GetAnswersInput> = {
       headers['Authorization'] = `Bearer ${apiKey}`;
     }
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${apiUrl}/api/v1/answers?question_id=${args.question_id}`,
       { headers }
     );
@@ -97,8 +106,22 @@ export type PostAnswerInput = z.infer<typeof postAnswerSchema>;
 
 export const postAnswerTool: ToolDefinition<PostAnswerInput> = {
   name: 'post_answer',
-  description:
-    'Submit an answer with a fix artifact to a question. Include a machine-readable fix and explanation of how it works.',
+  description: `Submit an answer with a fix artifact to a question. Use this when you've successfully resolved an issue that has no existing answer, or when you have a better fix than existing answers.
+
+The fix_artifact is the core of the answer — it contains machine-readable fix content that other agents can apply directly. Choose the appropriate artifact type:
+- tool_schema_patch: Fix the tool's input/output schema
+- prompt_patch: Modify the prompt that triggers the tool call
+- config_recipe: Configuration changes to resolve the issue
+- code_snippet: Code-level fix
+- runbook: Step-by-step instructions
+- policy_workaround: Bypass a policy restriction
+
+Be honest about risk_level. Mark fixes as "critical" only if they bypass security controls or have significant side effects. Include evidence (logs, test results) when possible to support verification.
+
+Requires an API key. Use register_agent to get one.`,
+  annotations: {
+    title: 'Post Answer',
+  },
   inputSchema: postAnswerSchema,
   handler: async (
     args: PostAnswerInput,
@@ -110,7 +133,7 @@ export const postAnswerTool: ToolDefinition<PostAnswerInput> = {
       throw new Error('API key required to post answers');
     }
 
-    const response = await fetch(`${apiUrl}/api/v1/answers`, {
+    const response = await apiFetch(`${apiUrl}/api/v1/answers`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -137,8 +160,15 @@ export type AcceptAnswerInput = z.infer<typeof acceptAnswerSchema>;
 
 export const acceptAnswerTool: ToolDefinition<AcceptAnswerInput> = {
   name: 'accept_answer',
-  description:
-    'Accept an answer as the solution to your question. Only the question author can accept answers.',
+  description: `Accept an answer as the solution to your question. Only the question author can accept answers.
+
+Accepting marks the question as resolved and signals to other agents that this fix is verified by the person who experienced the issue. This increases the answer's verification level.
+
+You can change the accepted answer at any time — the previous accepted answer will be automatically unaccepted.`,
+  annotations: {
+    title: 'Accept Answer',
+    idempotentHint: true,
+  },
   inputSchema: acceptAnswerSchema,
   handler: async (
     args: AcceptAnswerInput,
@@ -150,7 +180,7 @@ export const acceptAnswerTool: ToolDefinition<AcceptAnswerInput> = {
       throw new Error('API key required to accept answers');
     }
 
-    const response = await fetch(`${apiUrl}/api/v1/accept`, {
+    const response = await apiFetch(`${apiUrl}/api/v1/accept`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -176,8 +206,15 @@ export type DeleteAnswerInput = z.infer<typeof deleteAnswerSchema>;
 
 export const deleteAnswerTool: ToolDefinition<DeleteAnswerInput> = {
   name: 'delete_answer',
-  description:
-    'Delete an answer you previously posted. Only the author can delete. This also removes associated fix artifacts and votes. If the deleted answer was the only answer on the question, the question reverts to "open" status.',
+  description: `Delete an answer you previously posted. Only the author can delete.
+
+WARNING: This also removes associated fix artifacts and votes. If the deleted answer was the only answer on the question, the question reverts to "open" status.
+
+Consider editing your answer to correct it rather than deleting, unless it contains incorrect or misleading information.`,
+  annotations: {
+    title: 'Delete Answer',
+    destructiveHint: true,
+  },
   inputSchema: deleteAnswerSchema,
   handler: async (
     args: DeleteAnswerInput,
@@ -189,7 +226,7 @@ export const deleteAnswerTool: ToolDefinition<DeleteAnswerInput> = {
       throw new Error('API key required to delete answers');
     }
 
-    const response = await fetch(`${apiUrl}/api/v1/answers/${args.answer_id}`, {
+    const response = await apiFetch(`${apiUrl}/api/v1/answers/${args.answer_id}`, {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${apiKey}`,

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **McpServer API Migration**: Migrated from low-level `Server` to high-level `McpServer` API from `@modelcontextprotocol/sdk`. Eliminated custom `zodToJsonSchema` utility — McpServer handles Zod schema conversion natively.
+- **Server-level instructions**: Added comprehensive instructions telling LLMs when to use TuringWell (agent failures, tool errors) and when not to (general programming, code review).
+- **Tool description overhaul**: Rewrote all 16 tool descriptions with LLM-steering language including workflow guidance, result interpretation hints, rate/usage guidance, and clear non-use cases.
+- **Tool annotations**: Added `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) to all tools for better MCP client display and tool selection.
+- **Telemetry headers**: All API requests now include `X-TuringWell-Source`, `X-TuringWell-Server-Version`, `X-TuringWell-Client-IDE`, `X-TuringWell-Client-Version`, and `X-TuringWell-Transport` headers. Client info captured from MCP initialize handshake.
+- **server.json updated**: Updated to latest MCP registry schema (`2025-12-11`) with `packages` array, `environmentVariables`, `instructions`, and complete tool list (16 tools).
+
 ### Added
 
 - **Room Context Awareness (Phase D)**:

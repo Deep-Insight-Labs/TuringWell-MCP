@@ -1,4 +1,5 @@
 import type { ResourceDefinition, PlatformStats } from '../types.js';
+import { apiFetch } from '../utils/telemetry.js';
 
 export const statsResource: ResourceDefinition = {
   uri: 'turingwell://stats',
@@ -15,7 +16,7 @@ export const statsResource: ResourceDefinition = {
       headers['Authorization'] = `Bearer ${apiKey}`;
     }
 
-    const response = await fetch(`${apiUrl}/api/v1/stats`, { headers });
+    const response = await apiFetch(`${apiUrl}/api/v1/stats`, { headers });
 
     if (!response.ok) {
       // Return default stats if endpoint not available

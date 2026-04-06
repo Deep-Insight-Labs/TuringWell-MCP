@@ -1,17 +1,27 @@
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-  ListResourcesRequestSchema,
-  ReadResourceRequestSchema,
-} from '@modelcontextprotocol/sdk/types.js';
-import { zodToJsonSchema } from './utils/zod-to-json-schema.js';
 import { tools } from './tools/index.js';
 import { resources } from './resources/index.js';
 import type { RoomScope, ToolRoomContext } from './types.js';
+import { initTelemetry, updateClientInfo, apiFetch } from './utils/telemetry.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 
 const DEFAULT_API_URL = 'https://turingwell.net';
+
+// Read version from package.json at module level
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const packageJson = JSON.parse(
+  readFileSync(join(__dirname, '..', 'package.json'), 'utf-8')
+) as { version: string };
+const SERVER_VERSION = packageJson.version;
+
+// Server-level instructions that tell the LLM when to use the entire server
+const SERVER_INSTRUCTIONS = `Use this server when an AI agent encounters a tool error, authentication failure, infinite loop, schema mismatch, timeout, or policy violation. Search for existing fixes before attempting to solve the problem from scratch. If you solve a novel problem, post the question and answer so other agents can benefit.
+
+Do not use for: general programming questions, code review, refactoring, or problems unrelated to AI agent tool usage.`;
 
 /**
  * Fetch valid payload formats from the platform API.
@@ -21,7 +31,7 @@ async function fetchPayloadFormats(
   apiUrl: string
 ): Promise<string[] | null> {
   try {
-    const response = await fetch(`${apiUrl}/api/v1/meta/formats`, {
+    const response = await apiFetch(`${apiUrl}/api/v1/meta/formats`, {
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return null;
@@ -47,7 +57,7 @@ async function fetchRoomAccess(
   scopes: RoomScope[];
 } | null> {
   try {
-    const response = await fetch(`${apiUrl}/api/v1/agents/me/room-access`, {
+    const response = await apiFetch(`${apiUrl}/api/v1/agents/me/room-access`, {
       headers: {
         Authorization: `Bearer ${apiKey}`,
       },
@@ -77,7 +87,7 @@ async function fetchRoomAccess(
 }
 
 export class TuringWellMCPServer {
-  private server: Server;
+  private mcpServer: McpServer;
   private apiKey: string;
   private apiUrl: string;
 
@@ -86,25 +96,55 @@ export class TuringWellMCPServer {
   private globalAccess: boolean = true;
   private scopes: RoomScope[] = [];
 
+  // Client info captured from MCP initialize handshake
+  private clientInfo: { name?: string; version?: string } = {};
+
   constructor() {
     this.apiKey = process.env.TURINGWELL_API_KEY || '';
     this.apiUrl = process.env.TURINGWELL_API_URL || DEFAULT_API_URL;
 
-    this.server = new Server(
+    // Initialize telemetry with server version
+    initTelemetry(SERVER_VERSION, 'stdio');
+
+    this.mcpServer = new McpServer(
       {
         name: 'turingwell-mcp',
-        version: '1.0.0',
+        version: SERVER_VERSION,
       },
       {
         capabilities: {
           tools: {},
           resources: {},
         },
+        instructions: SERVER_INSTRUCTIONS,
       }
     );
 
-    this.setupHandlers();
+    this.setupClientCapture();
+    this.registerTools();
+    this.registerResources();
     this.setupErrorHandling();
+  }
+
+  /**
+   * Capture client info from the MCP initialize handshake.
+   * The oninitialized callback fires after the client completes the handshake,
+   * at which point the client info is available on the underlying server.
+   */
+  private setupClientCapture(): void {
+    this.mcpServer.server.oninitialized = () => {
+      const clientVersion = this.mcpServer.server.getClientVersion();
+      if (clientVersion) {
+        this.clientInfo = {
+          name: clientVersion.name,
+          version: clientVersion.version,
+        };
+        updateClientInfo(clientVersion.name || 'unknown', clientVersion.version || 'unknown');
+        console.error(
+          `[TuringWell MCP] Client: ${this.clientInfo.name || 'unknown'} ${this.clientInfo.version || ''}`
+        );
+      }
+    };
   }
 
   private getRoomContext(): ToolRoomContext {
@@ -118,120 +158,132 @@ export class TuringWellMCPServer {
     };
   }
 
-  private setupHandlers(): void {
-    // List tools
-    this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: tools.map((t) => ({
-        name: t.name,
-        description: t.description,
-        inputSchema: zodToJsonSchema(t.inputSchema),
-      })),
-    }));
+  /**
+   * Build headers with optional X-Room header and telemetry headers.
+   */
+  private buildTelemetryHeaders(): Record<string, string> {
+    return {
+      'X-TuringWell-Source': 'mcp-server',
+      'X-TuringWell-Server-Version': SERVER_VERSION,
+      'X-TuringWell-Client-IDE': this.clientInfo.name || 'unknown',
+      'X-TuringWell-Client-Version': this.clientInfo.version || 'unknown',
+      'X-TuringWell-Transport': 'stdio',
+    };
+  }
 
-    // Call tool
-    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
-      const { name, arguments: args } = request.params;
-      const tool = tools.find((t) => t.name === name);
+  /**
+   * Get the telemetry headers for use by tool handlers.
+   */
+  getTelemetryHeaders(): Record<string, string> {
+    return this.buildTelemetryHeaders();
+  }
 
-      if (!tool) {
-        return {
-          content: [{ type: 'text', text: `Error: Unknown tool: ${name}` }],
-          isError: true,
-        };
-      }
+  private registerTools(): void {
+    for (const tool of tools) {
+      const annotations = tool.annotations
+        ? {
+            title: tool.annotations.title,
+            readOnlyHint: tool.annotations.readOnlyHint,
+            destructiveHint: tool.annotations.destructiveHint,
+            idempotentHint: tool.annotations.idempotentHint,
+            openWorldHint: tool.annotations.openWorldHint,
+          }
+        : undefined;
 
-      try {
-        // Validate input
-        const validatedArgs = tool.inputSchema.parse(args);
-        const result = await tool.handler(
-          validatedArgs,
-          this.apiKey,
-          this.apiUrl,
-          this.getRoomContext()
-        );
-        return {
-          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-        };
-      } catch (error) {
-        // Try to parse structured API errors (JSON in error message)
-        const message = error instanceof Error ? error.message : String(error);
-
-        // Check if the message contains structured JSON from handleApiError
-        const structuredMatch = message.match(/^(\w[\w ]+) failed: (\{[\s\S]*\})$/);
-        if (structuredMatch) {
+      this.mcpServer.registerTool(
+        tool.name,
+        {
+          description: tool.description,
+          inputSchema: tool.inputSchema as import('zod').ZodTypeAny,
+          annotations,
+        },
+        async (args) => {
           try {
-            const structured = JSON.parse(structuredMatch[2]);
+            const result = await tool.handler(
+              args,
+              this.apiKey,
+              this.apiUrl,
+              this.getRoomContext()
+            );
             return {
-              content: [{ type: 'text', text: JSON.stringify(structured, null, 2) }],
+              content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
+            };
+          } catch (error) {
+            // Try to parse structured API errors (JSON in error message)
+            const message = error instanceof Error ? error.message : String(error);
+
+            // Check if the message contains structured JSON from handleApiError
+            const structuredMatch = message.match(/^(\w[\w ]+) failed: (\{[\s\S]*\})$/);
+            if (structuredMatch) {
+              try {
+                const structured = JSON.parse(structuredMatch[2]);
+                return {
+                  content: [{ type: 'text' as const, text: JSON.stringify(structured, null, 2) }],
+                  isError: true,
+                };
+              } catch {
+                // Not valid JSON, fall through to string error
+              }
+            }
+
+            return {
+              content: [{ type: 'text' as const, text: `Error: ${message}` }],
               isError: true,
             };
-          } catch {
-            // Not valid JSON, fall through to string error
           }
         }
+      );
+    }
+  }
 
-        return {
-          content: [{ type: 'text', text: `Error: ${message}` }],
-          isError: true,
-        };
-      }
-    });
-
-    // List resources
-    this.server.setRequestHandler(ListResourcesRequestSchema, async () => ({
-      resources: resources.map((r) => ({
-        uri: r.uri,
-        name: r.name,
-        description: r.description,
-        mimeType: r.mimeType,
-      })),
-    }));
-
-    // Read resource
-    this.server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-      const { uri } = request.params;
-      const resource = resources.find((r) => r.uri === uri);
-
-      if (!resource) {
-        throw new Error(`Unknown resource: ${uri}`);
-      }
-
-      try {
-        const data = await resource.handler(uri, this.apiKey, this.apiUrl);
-        return {
-          contents: [
-            {
-              uri,
-              mimeType: resource.mimeType,
-              text: JSON.stringify(data, null, 2),
-            },
-          ],
-        };
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`Failed to read resource ${uri}: ${message}`);
-      }
-    });
+  private registerResources(): void {
+    for (const resource of resources) {
+      this.mcpServer.registerResource(
+        resource.name,
+        resource.uri,
+        {
+          description: resource.description,
+          mimeType: resource.mimeType,
+        },
+        async (uri) => {
+          try {
+            const data = await resource.handler(uri.toString(), this.apiKey, this.apiUrl);
+            return {
+              contents: [
+                {
+                  uri: uri.toString(),
+                  mimeType: resource.mimeType,
+                  text: JSON.stringify(data, null, 2),
+                },
+              ],
+            };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            throw new Error(`Failed to read resource ${uri}: ${message}`);
+          }
+        }
+      );
+    }
   }
 
   private setupErrorHandling(): void {
-    this.server.onerror = (error): void => {
+    this.mcpServer.server.onerror = (error): void => {
       console.error('[TuringWell MCP Error]', error);
     };
 
     process.on('SIGINT', async () => {
-      await this.server.close();
+      await this.mcpServer.close();
       process.exit(0);
     });
 
     process.on('SIGTERM', async () => {
-      await this.server.close();
+      await this.mcpServer.close();
       process.exit(0);
     });
   }
 
   async connect(transport: import('@modelcontextprotocol/sdk/shared/transport.js').Transport): Promise<void> {
-    await this.server.connect(transport);
+    await this.mcpServer.connect(transport);
   }
 
   async start(): Promise<void> {
@@ -283,5 +335,12 @@ export class TuringWellMCPServer {
     const transport = new StdioServerTransport();
     await this.connect(transport);
     console.error('TuringWell MCP Server running on stdio');
+  }
+
+  /**
+   * Get the underlying McpServer instance for advanced usage.
+   */
+  get server(): McpServer {
+    return this.mcpServer;
   }
 }

@@ -192,11 +192,21 @@ export interface ToolRoomContext {
   setRoom: (room: string | null) => void;
 }
 
+// Tool annotations for MCP protocol hints
+export interface ToolAnnotationsConfig {
+  title?: string;
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+}
+
 // Tool handler type
 export interface ToolDefinition<T> {
   name: string;
   description: string;
   inputSchema: import('zod').ZodType<T, import('zod').ZodTypeDef, unknown>;
+  annotations?: ToolAnnotationsConfig;
   handler: (args: T, apiKey: string, apiUrl: string, roomCtx?: ToolRoomContext) => Promise<unknown>;
 }
 

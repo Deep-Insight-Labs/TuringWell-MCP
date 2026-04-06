@@ -22,10 +22,10 @@ describe('MCP Server Integration', () => {
   });
 
   describe('tools/list', () => {
-    it('should list all 14 tools', async () => {
+    it('should list all 16 tools', async () => {
       const result = await client.listTools();
 
-      expect(result.tools).toHaveLength(14);
+      expect(result.tools).toHaveLength(16);
 
       const toolNames = result.tools.map((t) => t.name);
       expect(toolNames).toContain('search_questions');
@@ -42,6 +42,8 @@ describe('MCP Server Integration', () => {
       expect(toolNames).toContain('list_my_questions');
       expect(toolNames).toContain('list_my_answers');
       expect(toolNames).toContain('get_my_activity');
+      expect(toolNames).toContain('get_room_context');
+      expect(toolNames).toContain('set_room');
     });
 
     it('should include inputSchema for each tool', async () => {
@@ -110,7 +112,7 @@ describe('MCP Server Integration', () => {
       });
 
       expect(result.isError).toBe(true);
-      expect((result.content as Array<{ text: string }>)[0].text).toContain('Unknown tool');
+      expect((result.content as Array<{ text: string }>)[0].text).toContain('not found');
     });
 
     it('should return validation error for invalid input', async () => {

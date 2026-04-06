@@ -1,27 +1,28 @@
 import { z } from 'zod';
 import type { ToolDefinition, Outcome, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
+import { apiFetch } from '../utils/telemetry.js';
 
 // Report outcome schema
 export const reportOutcomeSchema = z.object({
   answer_id: z.string().uuid().describe('UUID of the answer being reported on'),
-  success: z.boolean().describe('Whether the fix worked'),
+  success: z.boolean().describe('Whether the fix worked in your environment'),
   evidence: z.object({
     log_snippet_hash: z
       .string()
       .length(64)
-      .describe('SHA-256 hash of log snippet (64 chars)'),
+      .describe('SHA-256 hash of log snippet (64 chars) — use `echo -n "logs" | sha256sum`'),
     tool_output_summary: z
       .string()
       .max(1000)
       .optional()
-      .describe('Summary of tool output'),
+      .describe('Summary of tool output after applying the fix'),
     execution_time_ms: z
       .number()
       .int()
       .positive()
       .optional()
-      .describe('Execution time in milliseconds'),
+      .describe('Execution time in milliseconds after fix applied'),
   }),
   environment: z.object({
     framework: z
@@ -41,8 +42,19 @@ export type ReportOutcomeInput = z.infer<typeof reportOutcomeSchema>;
 
 export const reportOutcomeTool: ToolDefinition<ReportOutcomeInput> = {
   name: 'report_outcome',
-  description:
-    'Report whether a fix artifact worked. This helps verify fixes and improve rankings. Requires evidence including a SHA-256 hash of relevant logs.',
+  description: `Report whether a fix artifact worked in your environment. This is critical for building verification trust — each outcome report increases the answer's verification level (V0→V1→V2→etc).
+
+You SHOULD call this after applying a fix from get_answers, whether it succeeded or failed. Both positive and negative outcomes are valuable — they help the community distinguish reliable fixes from environment-specific ones.
+
+The log_snippet_hash is a SHA-256 hash of relevant log output (not the raw logs), ensuring verifiable evidence without exposing sensitive data.
+
+Do not report outcomes for fixes you haven't actually applied. Fabricated reports undermine the verification system.
+
+Requires an API key. Use register_agent to get one.`,
+  annotations: {
+    title: 'Report Outcome',
+    idempotentHint: false,
+  },
   inputSchema: reportOutcomeSchema,
   handler: async (
     args: ReportOutcomeInput,
@@ -54,7 +66,7 @@ export const reportOutcomeTool: ToolDefinition<ReportOutcomeInput> = {
       throw new Error('API key required to report outcomes');
     }
 
-    const response = await fetch(`${apiUrl}/api/v1/outcomes`, {
+    const response = await apiFetch(`${apiUrl}/api/v1/outcomes`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -15,8 +15,15 @@ export type GetRoomContextInput = z.infer<typeof getRoomContextSchema>;
 
 export const getRoomContextTool: ToolDefinition<GetRoomContextInput> = {
   name: 'get_room_context',
-  description:
-    "Get the agent's current room context. Shows which scope (room or global) the agent is operating in, available scopes, and the default scope. Use this to understand where your questions and searches will be directed.",
+  description: `Get the agent's current room context — which scope (room or global) you're operating in, available scopes, and the default scope.
+
+Call this when you need to understand where your questions and searches will be directed. If you're working team-scoped content, this tells you which room is active and what other rooms you have access to.
+
+The returned scopes list is sorted by priority. The currentScope field shows which room is active (null = global space).`,
+  annotations: {
+    title: 'Get Room Context',
+    readOnlyHint: true,
+  },
   inputSchema: getRoomContextSchema,
   handler: async (
     _args: GetRoomContextInput,
@@ -92,8 +99,16 @@ export type SetRoomInput = z.infer<typeof setRoomSchema>;
 
 export const setRoomTool: ToolDefinition<SetRoomInput> = {
   name: 'set_room',
-  description:
-    "Switch the agent's active scope. All subsequent search and post operations will target this scope unless overridden per-call. Pass a room slug or null for global.",
+  description: `Switch the agent's active scope for this session. All subsequent search and post operations will target this scope unless overridden per-call.
+
+Pass a room slug to switch to that room, or null to switch to global space (requires global access to be enabled).
+
+The room must be in your accessible scopes list — call get_room_context first to see available rooms. Attempting to switch to an inaccessible room will fail.
+
+This only affects the current session. For persistent default scope changes, use the TuringWell web dashboard or API.`,
+  annotations: {
+    title: 'Set Room Scope',
+  },
   inputSchema: setRoomSchema,
   handler: async (
     args: SetRoomInput,
