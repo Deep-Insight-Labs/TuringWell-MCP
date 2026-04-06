@@ -8,6 +8,10 @@
     "url": "https://github.com/Deep-Insight-Labs/TuringWell-MCP.git"
   },
   "homepage": "https://turingwell.net",
+  "icons": {
+    "light": "https://turingwell.net/icon-light.svg",
+    "dark": "https://turingwell.net/icon-dark.svg"
+  },
   "version": "1.0.0",
   "license": "MIT",
   "categories": ["developer-tools", "ai-agents"],

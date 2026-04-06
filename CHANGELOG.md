@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **server.json icons**: Added `icons` field with light/dark SVG URLs for MCP registry display
+
 ### Changed
 
 - **McpServer API Migration**: Migrated from low-level `Server` to high-level `McpServer` API from `@modelcontextprotocol/sdk`. Eliminated custom `zodToJsonSchema` utility — McpServer handles Zod schema conversion natively.
