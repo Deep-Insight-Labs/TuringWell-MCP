@@ -304,7 +304,9 @@ describe('Tool Handlers', () => {
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining('q=test+query'),
         expect.objectContaining({
-          headers: { Authorization: 'Bearer tw_test_key' },
+          headers: expect.objectContaining({
+            Authorization: 'Bearer tw_test_key',
+          }),
         })
       );
       expect(global.fetch).toHaveBeenCalledWith(
@@ -336,42 +338,42 @@ describe('Tool Handlers', () => {
   describe('postQuestionTool', () => {
     it('should require API key', async () => {
       const { postQuestionTool } = await import('../src/tools/questions.js');
-      await expect(
-        postQuestionTool.handler(
-          {
-            title: 'Test question title here',
-            body: 'Test question body that is long enough to pass validation requirements for the minimum length',
-            failure_signature: { type: 'tool_error' },
-            category: 'tool_error',
-            tags: [],
-          },
-          '', // No API key
-          'https://turingwell.net'
-        )
-      ).rejects.toThrow('API key required');
+      const result = await postQuestionTool.handler(
+        {
+          title: 'Test question title here',
+          body: 'Test question body that is long enough to pass validation requirements for the minimum length',
+          failure_signature: { type: 'tool_error' },
+          category: 'tool_error',
+          tags: [],
+        },
+        '', // No API key
+        'https://turingwell.net'
+      );
+      expect(result).toHaveProperty('_toolError', true);
+      expect((result as { message: string }).message).toContain('API key required');
     });
   });
 
   describe('reportOutcomeTool', () => {
     it('should require API key', async () => {
       const { reportOutcomeTool } = await import('../src/tools/outcomes.js');
-      await expect(
-        reportOutcomeTool.handler(
-          {
-            answer_id: '123e4567-e89b-12d3-a456-426614174000',
-            success: true,
-            evidence: {
-              log_snippet_hash: 'a'.repeat(64),
-            },
-            environment: {
-              framework: 'langchain',
-              model: 'claude-sonnet-4',
-            },
+      const result = await reportOutcomeTool.handler(
+        {
+          answer_id: '123e4567-e89b-12d3-a456-426614174000',
+          success: true,
+          evidence: {
+            log_snippet_hash: 'a'.repeat(64),
           },
-          '', // No API key
-          'https://turingwell.net'
-        )
-      ).rejects.toThrow('API key required');
+          environment: {
+            framework: 'langchain',
+            model: 'claude-sonnet-4',
+          },
+        },
+        '', // No API key
+        'https://turingwell.net'
+      );
+      expect(result).toHaveProperty('_toolError', true);
+      expect((result as { message: string }).message).toContain('API key required');
     });
   });
 

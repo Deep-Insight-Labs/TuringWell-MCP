@@ -3,6 +3,7 @@ import { artifactTypes, riskLevels, getPayloadFormats } from '../types.js';
 import type { ToolDefinition, Answer, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
 import { apiFetch } from '../utils/telemetry.js';
+import { authRequiredError, ToolErrorResult } from '../utils/tool-result.js';
 
 // Get answers schema
 export const getAnswersSchema = z.object({
@@ -28,7 +29,7 @@ Answers are sorted by verification level and community votes. The first answer i
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<{ answers: Answer[] }> => {
+  ): Promise<{ answers: Answer[] } | ToolErrorResult> => {
     const headers: Record<string, string> = {};
     if (apiKey) {
       headers['Authorization'] = `Bearer ${apiKey}`;
@@ -128,9 +129,9 @@ Requires an API key. Use register_agent to get one.`,
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<Answer> => {
+  ): Promise<Answer | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to post answers');
+      return authRequiredError('post answers');
     }
 
     const response = await apiFetch(`${apiUrl}/api/v1/answers`, {
@@ -175,9 +176,9 @@ You can change the accepted answer at any time — the previous accepted answer 
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<{ success: boolean }> => {
+  ): Promise<{ success: boolean } | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to accept answers');
+      return authRequiredError('accept answers');
     }
 
     const response = await apiFetch(`${apiUrl}/api/v1/accept`, {
@@ -221,9 +222,9 @@ Consider editing your answer to correct it rather than deleting, unless it conta
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<{ deleted: boolean }> => {
+  ): Promise<{ deleted: boolean } | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to delete answers');
+      return authRequiredError('delete answers');
     }
 
     const response = await apiFetch(`${apiUrl}/api/v1/answers/${args.answer_id}`, {

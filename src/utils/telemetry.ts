@@ -4,6 +4,8 @@
  * Captures client info from the MCP initialize handshake and injects
  * X-TuringWell-* headers into every API request for analytics,
  * debugging, and rate limiting.
+ *
+ * The actual apiFetch function (with proxy + telemetry) is in proxy.ts.
  */
 
 let telemetryHeaders: Record<string, string> = {
@@ -41,15 +43,7 @@ export function getTelemetryHeaders(): Record<string, string> {
   return { ...telemetryHeaders };
 }
 
-/**
- * Fetch wrapper that injects telemetry headers into every request.
- * Use this instead of raw `fetch()` for all TuringWell API calls.
- */
-export async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
-  const existingHeaders = (init?.headers as Record<string, string>) || {};
-  const headers = {
-    ...getTelemetryHeaders(),
-    ...existingHeaders,
-  };
-  return fetch(url, { ...init, headers });
-}
+// Re-export apiFetch from proxy module for backward compatibility
+// All tool files import { apiFetch } from '../utils/telemetry.js'
+// and that still works because proxy.ts is where the actual function lives
+export { apiFetch } from './proxy.js';

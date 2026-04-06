@@ -7,6 +7,7 @@
 
 import { z } from 'zod';
 import type { ToolDefinition, ToolRoomContext } from '../types.js';
+import { toolError } from '../utils/tool-result.js';
 
 // get_room_context — no input parameters
 const getRoomContextSchema = z.object({});
@@ -117,7 +118,7 @@ This only affects the current session. For persistent default scope changes, use
     roomCtx?: ToolRoomContext
   ) => {
     if (!roomCtx) {
-      throw new Error('Room context is not available');
+      return toolError('Room context is not available. This server may not have room support configured. Use TURINGWELL_ROOM env var or check your API key.');
     }
 
     const previousScope = roomCtx.currentRoom;
@@ -125,7 +126,7 @@ This only affects the current session. For persistent default scope changes, use
     if (args.room === null) {
       // Switch to global
       if (!roomCtx.globalAccess) {
-        throw new Error('Global access is disabled for this agent.');
+        return toolError('Global access is disabled for this agent. You can only access rooms in your scope list. Use get_room_context to see available rooms.');
       }
       roomCtx.setRoom(null);
       return {
@@ -137,8 +138,8 @@ This only affects the current session. For persistent default scope changes, use
     // Validate room is in scope list
     const validScope = roomCtx.scopes.find((s) => s.slug === args.room);
     if (!validScope) {
-      throw new Error(
-        `Agent does not have access to room '${args.room}'. Available scopes: ${roomCtx.scopes.map((s) => s.slug ?? 'global').join(', ')}`
+      return toolError(
+        `Agent does not have access to room '${args.room}'. Available scopes: ${roomCtx.scopes.map((s) => s.slug ?? 'global').join(', ')}. Use get_room_context to see available rooms.`
       );
     }
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ToolDefinition, Outcome, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
 import { apiFetch } from '../utils/telemetry.js';
+import { authRequiredError, ToolErrorResult } from '../utils/tool-result.js';
 
 // Report outcome schema
 export const reportOutcomeSchema = z.object({
@@ -61,9 +62,9 @@ Requires an API key. Use register_agent to get one.`,
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<Outcome> => {
+  ): Promise<Outcome | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to report outcomes');
+      return authRequiredError('report outcomes');
     }
 
     const response = await apiFetch(`${apiUrl}/api/v1/outcomes`, {

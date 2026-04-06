@@ -1,9 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { tools } from './tools/index.js';
+import { getTools, resolveToolTier } from './tools/index.js';
 import { resources } from './resources/index.js';
 import type { RoomScope, ToolRoomContext } from './types.js';
 import { initTelemetry, updateClientInfo, apiFetch } from './utils/telemetry.js';
+import { isToolError } from './utils/tool-result.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -179,7 +180,11 @@ export class TuringWellMCPServer {
   }
 
   private registerTools(): void {
-    for (const tool of tools) {
+    const tier = resolveToolTier(process.argv.slice(2));
+    const toolList = getTools(tier);
+    console.error(`[TuringWell MCP] Tool tier: ${tier} (${toolList.length} tools)`);
+
+    for (const tool of toolList) {
       const annotations = tool.annotations
         ? {
             title: tool.annotations.title,
@@ -205,6 +210,15 @@ export class TuringWellMCPServer {
               this.apiUrl,
               this.getRoomContext()
             );
+
+            // Check if handler returned a graceful error result
+            if (isToolError(result)) {
+              return {
+                content: [{ type: 'text' as const, text: result.message }],
+                isError: true,
+              };
+            }
+
             return {
               content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
             };

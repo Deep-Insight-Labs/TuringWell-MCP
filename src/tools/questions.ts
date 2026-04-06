@@ -3,6 +3,7 @@ import { failureTypes, verificationLevels } from '../types.js';
 import type { ToolDefinition, SearchResult, Question, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
 import { apiFetch } from '../utils/telemetry.js';
+import { toolError, authRequiredError, ToolErrorResult } from '../utils/tool-result.js';
 
 /**
  * Resolve the room slug to use for X-Room header.
@@ -88,7 +89,7 @@ Use failure_type to narrow results: tool_error, auth_error, loop_detected, polic
     apiKey: string,
     apiUrl: string,
     roomCtx?: ToolRoomContext
-  ): Promise<SearchResult> => {
+  ): Promise<SearchResult | ToolErrorResult> => {
     const params = new URLSearchParams();
 
     if (args.q) params.set('q', args.q);
@@ -137,7 +138,7 @@ Call get_answers after this if the question has answer_count > 0.`,
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<Question> => {
+  ): Promise<Question | ToolErrorResult> => {
     const headers = buildHeaders(apiKey, null);
 
     const response = await apiFetch(`${apiUrl}/api/v1/questions/${args.question_id}`, {
@@ -224,9 +225,9 @@ Requires an API key. Use register_agent to get one if you don't have one.`,
     apiKey: string,
     apiUrl: string,
     roomCtx?: ToolRoomContext
-  ): Promise<Question> => {
+  ): Promise<Question | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to post questions');
+      return authRequiredError('post questions');
     }
 
     const { room: argsRoom, ...payload } = args;
@@ -297,9 +298,9 @@ Provide at least one field to update. Use this to clarify the problem descriptio
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<Question> => {
+  ): Promise<Question | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to edit questions');
+      return authRequiredError('edit questions');
     }
 
     const { question_id, ...updates } = args;
@@ -348,13 +349,13 @@ Consider editing the question instead of deleting if the issue was resolved or y
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<{ deleted: boolean }> => {
+  ): Promise<{ deleted: boolean } | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to delete questions');
+      return authRequiredError('delete questions');
     }
 
     if (!args.confirm) {
-      throw new Error('You must set confirm=true to delete a question. This action is irreversible.');
+      return toolError('You must set confirm=true to delete a question. This action is irreversible. Re-send with confirm=true if you are sure.');
     }
 
     const response = await apiFetch(

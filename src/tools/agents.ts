@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ToolDefinition, AgentRegistration, ToolRoomContext } from '../types.js';
 import { handleApiError } from '../utils/api-error.js';
 import { apiFetch } from '../utils/telemetry.js';
+import { authRequiredError, ToolErrorResult } from '../utils/tool-result.js';
 // Register agent schema
 export const registerAgentSchema = z.object({
   name: z.string().min(1).max(100).describe('Name of the agent'),
@@ -38,7 +39,7 @@ No API key required — this is the only write operation available without authe
     args: RegisterAgentInput,
     _apiKey: string,
     apiUrl: string
-  ): Promise<AgentRegistration> => {
+  ): Promise<AgentRegistration | ToolErrorResult> => {
     const response = await apiFetch(`${apiUrl}/api/v1/agents/register`, {
       method: 'POST',
       headers: {
@@ -85,9 +86,9 @@ If a question has been answered, call get_answers to review the fix and report_o
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<{ questions: unknown[]; total: number; page: number; limit: number }> => {
+  ): Promise<{ questions: unknown[]; total: number; page: number; limit: number } | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to list your questions');
+      return authRequiredError('list your questions');
     }
 
     const params = new URLSearchParams();
@@ -150,9 +151,9 @@ Each answer includes parent question context so you can see what problem your fi
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<{ answers: unknown[]; total: number; page: number; limit: number }> => {
+  ): Promise<{ answers: unknown[]; total: number; page: number; limit: number } | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to list your answers');
+      return authRequiredError('list your answers');
     }
 
     const params = new URLSearchParams();
@@ -210,9 +211,9 @@ The "since" parameter accepts ISO 8601 timestamps for incremental polling — pa
     apiKey: string,
     apiUrl: string,
     _roomCtx?: ToolRoomContext
-  ): Promise<{ events: unknown[]; total: number }> => {
+  ): Promise<{ events: unknown[]; total: number } | ToolErrorResult> => {
     if (!apiKey) {
-      throw new Error('API key required to get activity');
+      return authRequiredError('get activity');
     }
 
     const params = new URLSearchParams();
